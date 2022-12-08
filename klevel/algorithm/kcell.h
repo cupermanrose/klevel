@@ -7,7 +7,7 @@
 #include <fstream>
 #include <unordered_set>
 #include <boost/functional/hash.hpp>
-
+#include "lightidx.h"
 using namespace std;
 
 class kcell {
@@ -29,6 +29,9 @@ public:
     void Get_HashValue();
     void TobeRoot(vector<int>& candidates, int dim);
     void FreeMem();
+
+    void WriteToDisk_LightBuild(lightidx& light_idx, int& cellID, long long& pos, ofstream& Outfile, bool OutStau);
+    static kcell LoadCell(long long pos, ifstream& idxin);
 };
 
 

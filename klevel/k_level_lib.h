@@ -8,6 +8,10 @@
 #include "hypercube.h"
 #include <iostream>
 #include <fstream>
+#include "algorithm/lightidx.h"
+
+void LightBuild(level& idx, lightidx& light_idx, string datafile, fstream& log, string idxfile);
+void LoadLightIndex(level&idx, lightidx& light_idx, string datafile, fstream& log, string fullidxfile, string lightidxfile);
 
 void PTBuild(level& idx, string datafile, fstream& log, string idxfile);
 void PTFBuild(level& idx, string datafile, fstream& log, string idxfile);

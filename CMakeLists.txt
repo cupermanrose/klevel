@@ -152,7 +152,7 @@ add_executable(${PROJECT_NAME}
         lib/rtree/tgs.cpp
         lib/rtree/virtualRNode.h
         lib/rtree/virtualRNode.cpp
-        )
+        klevel/algorithm/lightidx.cpp klevel/algorithm/lightidx.h)
 find_package(Boost 1.65.1)
 if(Boost_FOUND)
     include_directories(BEFORE ${Boost_INCLUDE_DIRS})

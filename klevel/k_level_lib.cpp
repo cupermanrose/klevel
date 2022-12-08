@@ -2,6 +2,39 @@
 
 #include "k_level_lib.h"
 
+void LightBuild(level& idx, lightidx& light_idx, string datafile, fstream& log, string idxfile) {
+    ofstream idxout(idxfile);
+    if(!idxout.is_open()){
+        cout<<"can not open index file: "<<idxfile<<endl;
+        exit(-1);
+    }
+    idx.LoadData(datafile);
+    idx.LightBuild(light_idx, log, idxout);
+    log.close();
+    idxout.close();
+}
+
+void LoadLightIndex(level& idx, lightidx& light_idx, string datafile, fstream& log, string fullidxfile, string lightidxfile){
+    idx.LoadData(datafile);
+    vector<int> candidate;
+    idx.GlobalFilter(log,candidate);
+
+    light_idx.fullidxfile=fullidxfile;
+    ifstream idxin(lightidxfile);
+    if(!idxin.is_open()){
+        cout<<"can not open index file: "<<lightidxfile<<endl;
+        exit(-1);
+    }
+
+    light_idx.ReadFromDisk(log,idxin);
+    light_idx.Get_disk_address(idx.ik);
+    idxin.close();
+
+    cout << "Load Light Index Done!" << endl;
+    log << "Load Light Index Done!" << endl;
+    idx.print_system_info(log);
+}
+
 void PTFBuild(level& idx, string datafile, fstream& log, string idxfile) {
     ofstream idxout(idxfile);
     if(!idxout.is_open()){

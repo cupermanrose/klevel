@@ -7,6 +7,9 @@
 
 class kspr{
 public:
+    static void multiple_query_by_lightidx(level& idx, lightidx& light_idx, int k, int q_num, fstream& log);
+    static void single_query_by_lightidx(level& idx, lightidx& light_idx, int k, int q_id, int& visit_sum, int& result_sum, fstream& log);
+
     static void multiple_query(level& idx, int k, int q_num, fstream& log);
     static void generate_query(level& idx, int q_num, vector<int>& q_list);
     static void single_query(level& idx, int k, int q_id, int& visit_sum, int& result_sum, fstream& log);

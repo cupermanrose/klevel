@@ -17,6 +17,50 @@ region::~region() {
     vector<float>().swap(innerPoint);
 }
 
+void region::WriteToDiskLightBuild(ofstream& Outfile, bool OutHS, long long& offset){
+    int size;
+    if (OutHS){
+        size=H.size();
+        Outfile.write((char*) &size, sizeof(int));
+        offset+=sizeof(int);
+        for(auto it=H.begin();it!=H.end();it++){
+            int w_size=it->w.size();
+            Outfile.write((char*) &w_size,sizeof(int));
+            offset+=sizeof(int);
+            for (auto itt=it->w.begin();itt!=it->w.end();itt++){
+                Outfile.write((char*) &(*itt),sizeof(float));
+                offset+=sizeof(float);
+            }
+            Outfile.write((char*) &(it->side), sizeof(bool));
+            offset+=sizeof(bool);
+        }
+    }
+    else {// halfspace can be computed from Tk and Ct set
+        size=0;
+        Outfile.write((char*) &size, sizeof(int));
+        offset+=sizeof(int);
+    }
+    size=V.size();
+    Outfile.write((char*)&size, sizeof(int));
+    offset+=sizeof(int);
+    for (auto it=V.begin();it!=V.end();it++){
+        int w_size=it->size();
+        Outfile.write((char*) &w_size,sizeof(int));
+        offset+=sizeof(int);
+        for (auto itt=it->begin();itt!=it->end();itt++){
+            Outfile.write((char*) &(*itt),sizeof(float));
+            offset+=sizeof(float);
+        }
+    }
+    size=innerPoint.size();
+    Outfile.write((char*)&size,sizeof(int));
+    offset+=sizeof(int);
+    for (auto it=innerPoint.begin();it!=innerPoint.end();it++){
+        Outfile.write((char*) &(*it),sizeof(float));
+        offset+=sizeof(float);
+    }
+}
+
 void region::WriteToDisk(ofstream &Outfile, bool OutHS) {
     int size;
     if (OutHS){

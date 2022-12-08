@@ -5,6 +5,8 @@
 #include "topk.h"
 #define BUILDIDX "buildidx"
 #define LOADIDX "loadidx"
+#define BUILDLIGHTIDX "buildlightidx"
+#define LOADLIGHTIDX "loadlightidx"
 #define KSPR "kspr"
 #define UTK "utk"
 #define ORU "oru"
@@ -16,9 +18,9 @@ extern string anti_id_f;
 extern string read_anti_dat;
 
 
-enum func_type{buildidx, loadidx};
+enum func_type{buildidx, loadidx, buildlightidx, loadlightidx};
 enum query_type{kspr, utk, oru, topk};
-enum build_type{INS,PT, PTF};
+enum build_type{INS,PT,PTF};
 
 void Config(int dim, int tau, int ik, string root_directory, string filename,
             string& datafile, string& logfile, string& idxfile, fstream& log,
@@ -26,7 +28,10 @@ void Config(int dim, int tau, int ik, string root_directory, string filename,
 
     if (func_str==BUILDIDX) func=buildidx;
     else if (func_str==LOADIDX) func=loadidx;
+    else if (func_str==BUILDLIGHTIDX) func=buildlightidx;
+    else if (func_str==LOADLIGHTIDX) func=loadlightidx;
     else cout << "Unknown function!" << endl;
+
     if (query_str==KSPR) query=kspr;
     else if (query_str==UTK) query=utk;
     else if (query_str==ORU) query=oru;
@@ -42,6 +47,9 @@ void Config(int dim, int tau, int ik, string root_directory, string filename,
     if (func==buildidx){
         logfile=root_directory+"log/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_"+build_str+".log";
     }
+    else if (func==buildlightidx){
+        logfile=root_directory+"log/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_"+build_str+"_light.log";
+    }
     else if (func==loadidx) {
         switch (query){
             case kspr:
@@ -52,6 +60,19 @@ void Config(int dim, int tau, int ik, string root_directory, string filename,
                 break;
             case oru:
                 logfile=root_directory+"log/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_query"+query_str+".ans";
+                break;
+        }
+    }
+    else if (func==loadlightidx) {
+        switch (query){
+            case kspr:
+                logfile=root_directory+"log/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_query"+query_str+"_light.ans";
+                break;
+            case utk:
+                logfile=root_directory+"log/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_query"+query_str+"_light.ans";
+                break;
+            case oru:
+                logfile=root_directory+"log/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_query"+query_str+"_light.ans";
                 break;
         }
     }
@@ -170,10 +191,11 @@ int main(int argc, char* argv[]) {
 //    ParameterInput(argc, argv, dim,tau,ik,root_directory,filename,func_str, build_str, q_num, k, query_str);
     Config(dim,tau,ik,root_directory,filename,datafile,logfile,idxfile,log, func_str, func, query_str, query, build, build_str);
     cout<<datafile<<endl;
-    level idx(dim,tau,ik);
+    level idx(dim,tau,ik); // full index in disk
+    lightidx light_idx; // light index in memory
 
     switch (func) {
-        case buildidx:
+        case buildidx:{
             switch(build){
                 case INS:
                     INSBuild(idx, datafile, log, idxfile);
@@ -185,8 +207,8 @@ int main(int argc, char* argv[]) {
                     PTFBuild(idx, datafile, log, idxfile);
                     break;
             }
-            break;
-        case loadidx:
+            break;}
+        case loadidx:{
             LoadIndex(idx, datafile, log, idxfile);
             switch (query) {
                 case kspr:{
@@ -205,7 +227,31 @@ int main(int argc, char* argv[]) {
                     dtopk::multiple_query(idx, k, q_num, log);
                 }
             }
+            break;}
+        case buildlightidx:{
+            LightBuild(idx, light_idx, datafile, log, idxfile);
+            string lightidxfile=root_directory+"index/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_ik"+to_string(ik)+"_light.idx";
+            light_idx.WriteToDisk(log, lightidxfile);
+            break;}
+        case loadlightidx:{
+            string lightidxfile=root_directory+"index/"+filename+"_dim"+to_string(dim)+"_tau"+to_string(tau)+"_ik"+to_string(ik)+"_light.idx";
+            LoadLightIndex(idx, light_idx, datafile, log, idxfile, lightidxfile);
+            switch (query) {
+                case kspr:{
+                    kspr::multiple_query_by_lightidx(idx,light_idx,k,q_num,log);
+                    break;
+                }
+                case utk: {
+                    utk::multiple_query_by_lightidx(idx, light_idx, k, q_num, 0.01, log);
+                    break;
+                }
+                case oru:{
+                    oru::multiple_query_by_lightidx(idx, light_idx, k, 50, q_num, log);
+                    break;
+                }
+            }
             break;
+        }
     }
     cout << "DONE" << endl;
     log.close();

@@ -97,3 +97,54 @@ void kspr::multiple_query(level &idx, int k, int q_num, fstream &log) { // dag t
     return;
 }
 
+void kspr::multiple_query_by_lightidx(level &idx, lightidx &light_idx, int k, int q_num, std::fstream &log) {
+    vector<int> q_list;
+    generate_query(idx,q_num, q_list);
+    clock_t cur_time=clock();
+    int visit_sum=0;
+    int result_sum=0;
+    for (int i=0;i<q_num;i++){
+//        for (auto it=idx.levelId_2_dataId.begin();it!=idx.levelId_2_dataId.end();it++){
+//            if (q_list[i]==it->second){
+        clock_t qb=clock();
+        cout << "kspr query " << i <<"("<< q_list[i]<<")"<< ": " << endl;
+        log << "kspr query " << i <<"("<< q_list[i]<<")"<< ": " << endl;
+        single_query_by_lightidx(idx, light_idx, k,q_list[i],visit_sum, result_sum, log);
+        clock_t qe=clock();
+        cout << "query time: " << (qe - qb) / (float)CLOCKS_PER_SEC << endl;
+        log << "query time: " << (qe - qb) / (float)CLOCKS_PER_SEC << endl;
+//                break;
+//            }
+//        }
+    }
+    cout << "Average kspr query time: " << (clock() - cur_time) / (float)CLOCKS_PER_SEC / (float) q_num << endl;
+    log << "Average kspr query time: " << (clock() - cur_time) / (float)CLOCKS_PER_SEC / (float) q_num << endl;
+    /*cout << "Average visit cell: " << (float) visit_sum / (float) q_num << endl;
+    log << "Average visit cell: " << (float) visit_sum / (float) q_num << endl;*/
+    cout << "Average result cell: " << (float) result_sum / (float) q_num << endl;
+    log << "Average result cell: " << (float) result_sum / (float) q_num << endl;
+    return;
+}
+
+void kspr::single_query_by_lightidx(level &idx, lightidx& light_idx, int k, int q_id, int& visit_sum, int& result_sum, fstream &log) {
+    int visit=0, result=0, ave_vertex=0;
+    vector<kcell> queue;
+    ifstream idxin(light_idx.fullidxfile);
+    if (light_idx.light_idx.find(q_id)!=light_idx.light_idx.end()){
+        for (auto it:light_idx.light_idx.find(q_id)->second){
+            idxin.seekg(it.pos);
+            kcell tmp;
+            tmp.ReadFromDisk(idxin);
+            queue.emplace_back(tmp);
+        }
+    }
+    result=queue.size();
+    result_sum+=result;
+    /*cout << "Visiting cells of kspr query: " <<  visit << endl;
+    log << "Visiting cells of kspr query: " <<  visit << endl;*/
+    cout << "Result cells of kspr query: " << result << endl;
+    log << "Result cells of kspr query: " << result << endl;
+    return;
+}
+
+

@@ -21,6 +21,7 @@ public:
     region();
     ~region();
 
+    void WriteToDiskLightBuild(ofstream& Outfile, bool OutHS, long long& offset);
     void WriteToDisk(ofstream& Outfile, bool OutHS);
     void ReadFromDisk(ifstream& Infile);
     void ToBeRoot(int dim);

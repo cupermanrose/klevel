@@ -7,6 +7,7 @@
 #include "kcell.h"
 #include "qhull_adapter.h"
 #include "utils.h"
+#include "lightidx.h"
 
 #include <iostream>
 #include <fstream>
@@ -47,6 +48,11 @@ public:
     void WriteToDisk(int k, ofstream& idxout);
     void ReadFromDisk(int k, ifstream& idxin);
     int EdgeComputation(int k);
+
+    // Approximate building
+    /////////////////////////////////////////////////
+    void LightBuild(lightidx& light_idx, fstream& log, ofstream& idxout);
+    void WriteToDiskApproxBuild(lightidx& light_idx, long long& pos, int k, ofstream& idxout);
 
     // advanced building
     /////////////////////////////////////////////////

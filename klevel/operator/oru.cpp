@@ -1,6 +1,9 @@
 
 #include "oru.h"
 #include "qp_adapter.h"
+
+using namespace::std;
+
 void oru::generate_query(level &idx, int q_num, vector<vector<float>>& q_list) {
     srand(0); // random seed
     q_list.clear();
@@ -282,6 +285,160 @@ void oru::multiple_query(level &idx, int k, int ret_size, int q_num, fstream &lo
         clock_t qb=clock();
         int pop_cnt=0, push_cnt=0;
         float answer=single_query(idx, k, ret_size, q_list[i],log, push_cnt, pop_cnt);
+        clock_t qe=clock();
+        tt_push_cnt+=push_cnt;
+        tt_pop_cnt+=pop_cnt;
+        cout << "The answer of oru query " << i << ": " << answer << endl;
+        log << "The answer of oru query " << i << ": " << answer << endl;
+        cout << "# of visit cells " << i << ": " << push_cnt << endl;
+        log << "# of visit cells " << i << ": " << push_cnt << endl;
+        cout << "# of result cells " << i << ": " << pop_cnt << endl;
+        log << "# of result cells " << i << ": " << pop_cnt << endl;
+        cout << "query time: " << (qe - qb) / (float)CLOCKS_PER_SEC << endl;
+        log << "query time: " << (qe - qb) / (float)CLOCKS_PER_SEC << endl;
+    }
+    if(tt_push_cnt!=0 && tt_pop_cnt!=0){
+        cout << "Average # of oru visit cells: " << (double)tt_push_cnt/q_num << endl;
+        log << "Average # of oru visit cells: " << (double)tt_push_cnt/q_num << endl;
+        cout << "Average # of oru result cells: " << (double)tt_pop_cnt/q_num << endl;
+        log << "Average # of oru result cells: " << (double)tt_pop_cnt/q_num << endl;
+    }
+    cout << "Average oru query time: " << (clock() - cur_time) / (float)CLOCKS_PER_SEC / (float) q_num << endl;
+    log << "Average oru query time: " << (clock() - cur_time) / (float)CLOCKS_PER_SEC / (float) q_num << endl;
+    cout << "Large k oru query time: " << largeKTime / (float) q_num << endl;
+    log << "Large k oru query time: " << largeKTime / (float) q_num << endl;
+    return;
+}
+
+// --------------------------------- lightidx solution -------------------------------------
+
+float oru::single_query_by_lightidx(level &idx, lightidx &light_idx, int k, int ret_size, vector<float>& q, fstream &log,
+                        int &push_cnt, int& pop_cnt) {
+    ifstream idxin(light_idx.fullidxfile);
+    float oru_ret_dis=INFINITY;
+    unordered_set<int> ret_option;
+
+    if(k>=ret_size){
+        multimap<double, int> topk;
+        for (int i=0; i<idx.Allobj.size(); ++i) {
+            double s=GetScore(q, idx.Allobj[i], idx.dim);
+            topk.emplace(s, i);
+            if(topk.size()>=k){
+                topk.erase(topk.begin());
+            }
+        }
+        oru_ret_dis=topk.rbegin()->first;
+        return oru_ret_dis;
+    }
+
+    kcell root=kcell::LoadCell(light_idx.disk_address[0][0],idxin);
+
+    multimap<double, kcell> heap;
+    heap.emplace(INFINITY, root);
+    unordered_set<size_t> nr_added;
+    push_cnt=0;
+    pop_cnt=0;
+    while(!heap.empty() && ret_option.size()<ret_size){
+        kcell nearest_cell=heap.begin()->second;
+        oru_ret_dis=heap.begin()->first;
+        heap.erase(heap.begin());
+        ++pop_cnt;
+        for(auto &i:nearest_cell.topk){
+            ret_option.insert(i);
+        }
+        if(nearest_cell.curk<k){
+            clock_t b=clock();
+            if(nearest_cell.Next.empty() || nearest_cell.curk>=idx.ik){
+                vector<int> S1,Sk;
+                int ave_S1=0,ave_Sk=0;
+                idx.LocalFilter(k, S1,Sk,nearest_cell,ave_S1,ave_Sk);
+                for (auto p=S1.begin();p!=S1.end();p++){
+                    if (idx.global_layer[*p]>nearest_cell.curk+1) continue;
+                    auto newcell=new kcell();
+                    idx.CreateNewCell(*p,S1,Sk, nearest_cell, *newcell);
+                    std::size_t hashv=oru_non_order_butk_hash(newcell->topk, newcell->objID);
+                    if(nr_added.find(hashv)!=nr_added.end()){
+                        delete (newcell);
+                        continue;
+                    }
+                    idx.UpdateH(*newcell);
+                    vector<vector<float>> HS;
+                    for (auto & it : newcell->r.H){
+                        HS.push_back(it.w);
+                        if(it.side){// this is importance !!!!!!!
+                            for(auto &j: HS.back()){
+                                j=-j;
+                            }
+                        }
+                    }
+                    double dis=getDistance(q,HS);
+                    int UNUSED;
+                    if(dis!=INFINITY){
+                        idx.UpdateV(*newcell,UNUSED);
+                        nr_added.insert(hashv);
+                        heap.emplace(dis, *newcell);
+                        ++push_cnt;
+                    }else{
+                        delete (newcell);
+                    }
+
+                }
+
+            }else{
+                for(auto &i:nearest_cell.Next){
+                    assert(nearest_cell.curk<=idx.ik);
+                    //kcell *child_cell=&cells[nearest_cell->curk+1][i];// cell
+                    kcell child_cell=kcell::LoadCell(light_idx.disk_address[nearest_cell.curk+1][i],idxin);
+
+                    std::size_t hashv=oru_non_order_butk_hash(child_cell.topk, child_cell.objID);
+                    if(nr_added.find(hashv)!=nr_added.end()){
+                        continue;
+                    }else{
+                        nr_added.insert(hashv);
+                    }
+                    idx.UpdateH(child_cell);
+                    int UNUSED;
+                    vector<vector<float>> HS;
+                    for (auto & it : child_cell.r.H){
+                        HS.push_back(it.w);
+                        if(it.side){// this is importance !!!!!!!
+                            for(auto &j: HS.back()){
+                                j=-j;
+                            }
+                        }
+                    }
+                    double dis=getDistance(q,HS);
+                    heap.emplace(dis, child_cell);
+                    ++push_cnt;
+                }
+
+            }
+
+            clock_t e=clock();
+            if(nearest_cell.curk>=idx.ik){
+                largeKTime+=(e - b) / (float)CLOCKS_PER_SEC;
+            }
+        }
+    }
+    clock_t b=clock();
+    clock_t e=clock();
+    largeKTime+=(e - b) / (float)CLOCKS_PER_SEC;
+    heap.clear();
+    multimap<double, kcell>().swap(heap);
+    idxin.close();
+    return oru_ret_dis;
+}
+
+void oru::multiple_query_by_lightidx(level &idx, lightidx & light_idx, int k, int ret_size, int q_num, fstream &log) {
+    vector<vector<float>> q_list;
+    generate_query(idx,q_num, q_list);
+    clock_t cur_time=clock();
+    int tt_pop_cnt=0, tt_push_cnt=0;
+    largeKTime=0.0;
+    for (int i=0;i<q_num;i++){
+        clock_t qb=clock();
+        int pop_cnt=0, push_cnt=0;
+        float answer=single_query_by_lightidx(idx, light_idx, k, ret_size, q_list[i],log, push_cnt, pop_cnt);
         clock_t qe=clock();
         tt_push_cnt+=push_cnt;
         tt_pop_cnt+=pop_cnt;

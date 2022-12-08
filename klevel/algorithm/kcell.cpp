@@ -50,6 +50,39 @@ void kcell::WriteToDisk(ofstream& Outfile, bool OutStau) {
     }*/
 }
 
+kcell kcell::LoadCell(long long pos, std::ifstream &idxin) {
+    kcell this_cell;
+    idxin.seekg(pos);
+    this_cell.ReadFromDisk(idxin);
+    return this_cell;
+}
+
+void kcell::WriteToDisk_LightBuild(lightidx& light_idx, int& cellID, long long& pos, ofstream& Outfile, bool OutStau) {
+    long long offset=0;
+    Outfile.write((char*) &curk,sizeof(int));
+    Outfile.write((char*) &objID,sizeof(int));
+    offset+=sizeof(int)*2;
+
+    r.WriteToDiskLightBuild(Outfile, false, offset); // Halfspaces can be computed by Stau and topk
+    int size=topk.size();
+    Outfile.write((char*) &size, sizeof(int));
+    Outfile.write((char*) &topk[0], sizeof(int)*size);
+    offset+=sizeof(int)+sizeof(int)*size;
+
+    size=Stau.size();
+    Outfile.write((char*) &size, sizeof(int));
+    Outfile.write((char*) &Stau[0], sizeof(int)*size);
+    offset+=sizeof(int)+sizeof(int)*size;
+
+    size=Next.size();
+    Outfile.write((char*)&size,sizeof(int));
+    Outfile.write((char*) &Next[0],sizeof(int)*size);
+    offset+=sizeof(int)+sizeof(int)*size;
+
+    light_idx.InsertRamInfo(objID, curk, cellID, pos);
+    pos+=offset;
+}
+
 void kcell::ReadFromDisk(ifstream& Infile) {
     Infile.read((char*) &curk,sizeof(int));
     Infile.read((char*) &objID,sizeof(int));

@@ -865,6 +865,99 @@ void level::SingleCellSplit(int qk, kcell &cur_cell, vector<kcell> &this_level) 
     return;
 }
 
+
+// approximate building
+void level::LightBuild(lightidx& light_idx, fstream& log, ofstream& idxout) {
+    vector<int> S1,Sk;
+    set<int> utk_set; utk_set.clear();
+    int ave_S1=0,ave_Sk=0,ave_vertex=0, cellsum=0,suc_split=0, HS_size=0;
+
+    long long pos=0;
+
+    //for profiling
+    clock_t tmp_profiling;
+    double rskyband_time=0.0,verify_time=0.0,isFeasible_time=0.0,updateV_time=0.0;
+    initIdx(log);
+    clock_t level_zero_time=clock();
+    for (int k=1;k<=ik;k++){
+        clock_t level_k_time=clock();
+        vector<kcell> this_level;
+        region_map.clear();
+        int valid_cell=0;
+        for (auto cur_cell=idx[k-1].begin(); cur_cell!=idx[k-1].end(); cur_cell++){
+            if ((cur_cell->curk!=0)&&(cur_cell->r.V.size()==0)) {
+                continue;
+            }
+            valid_cell++;
+            tmp_profiling=clock();
+            LocalFilter(tau, S1,Sk,*cur_cell,ave_S1,ave_Sk);
+            rskyband_time+=(clock()-tmp_profiling);
+
+            for (auto p=S1.begin();p!=S1.end();p++){
+
+                kcell newcell;
+                CreateNewCell(*p, S1, Sk, *cur_cell, newcell);
+
+                bool verify;
+                tmp_profiling=clock();
+                verify=VerifyDuplicate(newcell,this_level); // merge Stau
+                verify_time+=(clock()-tmp_profiling);
+                if (!verify){ // just for profiling
+                    tmp_profiling=clock();
+                    bool isFeasible=lp_adapter::is_Feasible(newcell.r.H,newcell.r.innerPoint,dim); // compute innerPoint
+                    isFeasible_time+=(clock()-tmp_profiling);
+                    if (isFeasible){ // just for profiling
+                        suc_split++;
+                        utk_set.insert(newcell.objID);
+                        this_level.emplace_back(newcell);
+//                        UpdateH_S1(this_level.back(), S1);
+                        region_map.insert(make_pair(newcell.hash_value,this_level.size()-1));
+                    }else{
+                        newcell.FreeMem();
+                    }
+                }else {
+                    suc_split++;
+                    newcell.FreeMem();
+                }
+            }
+        }
+
+
+        //Compute V for each cell
+        for (auto cur_cell=this_level.begin();cur_cell!=this_level.end();cur_cell++){
+            UpdateH(*cur_cell);
+            HS_size+=cur_cell->r.H.size();
+//            assert(lp_adapter::is_Feasible(cur_cell->r.H,cur_cell->r.innerPoint,dim)); // compute innerPoint
+            tmp_profiling=clock();
+            UpdateV(*cur_cell,ave_vertex);
+            updateV_time+=(clock()-tmp_profiling);
+        }
+        cellsum+=this_level.size();
+        idx.emplace_back(this_level);
+        int ave_next = EdgeComputation(k-1);
+
+        WriteToDiskApproxBuild(light_idx, pos, k-1, idxout);
+        print_info(k, cellsum, valid_cell,level_zero_time,level_k_time,ave_S1,ave_Sk,ave_vertex, ave_next, suc_split, HS_size, utk_set, log);
+        profiling(k,level_zero_time,rskyband_time,verify_time,isFeasible_time,updateV_time,log);
+        FreeMem(k-1);
+    }
+    WriteToDiskApproxBuild(light_idx, pos, ik, idxout);
+
+    cout << "The total size of index: " << cellsum << endl;
+    log << "The total size of index: " << cellsum << endl;
+}
+
+void level::WriteToDiskApproxBuild(lightidx& light_idx, long long& pos, int k, ofstream &idxout) {
+    int size=idx[k].size();
+    idxout.write((char*) &size, sizeof(int));
+    pos+=sizeof(int);
+    int cellID=0;
+    for (auto it=idx[k].begin();it!=idx[k].end();it++){
+        it->WriteToDisk_LightBuild(light_idx, cellID, pos, idxout, true); // output Stau for all cells but not Halfspaces
+        cellID++;
+    }
+}
+
 /*
 // for large k queries
 void level::SplitDFS(kcell& cell, vector<kcell> &L, ofstream& idxout, int& kcell_num) {
