@@ -20,7 +20,7 @@ public:
     static float single_query(level &idx, int k, int ret_size, vector<float>& q, fstream &log, int& push_cnt, int& pop_cnt);
     static void multiple_query(level &idx, int k, int ret_size, int q_num, fstream &log);
 
-    static float single_query_by_lightidx(level &idx, lightidx &light_idx, int k, int ret_size, vector<float>& q, fstream &log, int& push_cnt, int& pop_cnt);
+    static float single_query_by_lightidx(level &idx, lightidx &light_idx, int k, int ret_size, vector<float>& q, fstream &log, int& push_cnt, int& pop_cnt, int& page_sum);
     static void multiple_query_by_lightidx(level &idx, lightidx &light_idx, int k, int ret_size, int q_num, fstream &log);
 
 };

@@ -17,11 +17,12 @@ lightidx::~lightidx() {
     unordered_map<int,vector<ram_info>>().swap(light_idx);
 }
 
-void lightidx::InsertRamInfo(int& objID, int &curk, int &cellID, long long &pos) {
+void lightidx::InsertRamInfo(int& objID, int &curk, int &cellID, long long &pos, long long& offset) {
     ram_info tmp;
     tmp.curk=curk;
     tmp.cellID=cellID;
     tmp.pos=pos;
+    tmp.offset=offset;
     auto it=light_idx.find(objID);
     if (it==light_idx.end()){
         vector<ram_info> tmp_list={tmp};
@@ -47,7 +48,7 @@ void lightidx::WriteToDisk(std::fstream &log, std::string lightidxfile) {
             idxout.write((char*) & it.second[i].curk, sizeof(int));
             idxout.write((char*) & it.second[i].cellID, sizeof(int));
             idxout.write((char*) & it.second[i].pos, sizeof(long long));
-            //idxout.write((char*) & it.second[i].offset, sizeof(long long));
+            idxout.write((char*) & it.second[i].offset, sizeof(long long));
             //idxout.write((char*)& it.second[i].topk[0],sizeof(int)*it.second[i].curk);
         }
     }
@@ -72,9 +73,12 @@ void lightidx::ReadFromDisk(std::fstream &log, std::ifstream& idxin) {
             idxin.read((char*)&cellID,sizeof(int));
             long long pos;
             idxin.read((char*)&pos,sizeof(long long));
+            long long offset;
+            idxin.read((char*)&offset,sizeof(long long));
             tmp_raminfo.curk=curk;
             tmp_raminfo.cellID=cellID;
             tmp_raminfo.pos=pos;
+            tmp_raminfo.offset=offset;
             tmp.emplace_back(tmp_raminfo);
         }
         light_idx.insert({objID,tmp});
@@ -82,22 +86,22 @@ void lightidx::ReadFromDisk(std::fstream &log, std::ifstream& idxin) {
     idxin.close();
 }
 
-bool compare_func(pair<int, long long> x, pair<int, long long> y){
-    return x.first<y.first;
+bool lightidx::compare_func(ram_info x, ram_info y){
+    return x.cellID<y.cellID;
 }
 
 void lightidx::Get_disk_address(int k) {
     for (int kk=0;kk<=k;kk++){
-        vector<pair<int,long long>> address_level;
+        vector<ram_info> address_level;
         for (auto it:light_idx){
             for (auto itt:it.second){
-                if (itt.curk==kk) address_level.emplace_back(make_pair(itt.cellID,itt.pos));
+                if (itt.curk==kk) address_level.emplace_back(itt);
             }
         }
         sort(address_level.begin(),address_level.end(),compare_func);
-        disk_address.emplace_back(vector<long long>());
+        disk_address.emplace_back(vector<ram_info>());
         for (auto it:address_level){
-            disk_address[kk].emplace_back(it.second);
+            disk_address[kk].emplace_back(it);
         }
     }
     return;

@@ -188,6 +188,7 @@ void utk::multiple_query_by_lightidx(level &idx, lightidx& light_idx, int k, int
     clock_t cur_time=clock();
     int visit_sum=0;
     int result_sum=0;
+    int page_sum=0;
     vector<double> ctime;
     largeKTimeUTK=0.0;
 
@@ -195,7 +196,7 @@ void utk::multiple_query_by_lightidx(level &idx, lightidx& light_idx, int k, int
         cout << "utk query " << i << ": " << endl;
         log << "utk query " << i << ": " << endl;
         clock_t qb=clock();
-        single_query_by_lightidx(idx,light_idx, k, q_list[i], visit_sum, result_sum, log);
+        single_query_by_lightidx(idx,light_idx, k, q_list[i], visit_sum, result_sum, page_sum, log);
         clock_t qe=clock();
         cout << "query time: " << (qe - qb) / (float)CLOCKS_PER_SEC << endl;
         log << "query time: " << (qe - qb) / (float)CLOCKS_PER_SEC << endl;
@@ -207,8 +208,8 @@ void utk::multiple_query_by_lightidx(level &idx, lightidx& light_idx, int k, int
     log << "Average visiting cell: " << (float) visit_sum / (float) q_num << endl;
     cout << "Average result cell: " << (float) result_sum / (float) q_num << endl;
     log << "Average result cell: " << (float) result_sum / (float) q_num << endl;
-    cout << "Large k utk query time: " << largeKTimeUTK / (float) q_num << endl;
-    log << "Large k utk query time: " << largeKTimeUTK / (float) q_num << endl;
+    cout << "Average I/O page cost: " << (float) page_sum / (float) q_num << endl;
+    log << "Average I/O page cost: " << (float) page_sum / (float) q_num << endl;
     cout << "Accumulated time: " << endl;
     /*for (int j = 0; j < ctime.size(); ++j) {
         cout << j+1 << " " << ctime[j] << endl;
@@ -216,14 +217,15 @@ void utk::multiple_query_by_lightidx(level &idx, lightidx& light_idx, int k, int
     return;
 }
 
-void utk::single_query_by_lightidx(level &idx, lightidx& light_idx, int k, vector<float> &Qregion, int& visit_sum, int& result_sum, fstream &log) {
-    int visit=0, result=0, ave_vertex=0;
+void utk::single_query_by_lightidx(level &idx, lightidx& light_idx, int k, vector<float> &Qregion, int& visit_sum, int& result_sum, int& page_sum, fstream &log) {
+    int visit=0, result=0, ave_vertex=0, page=0;
     ifstream idxin(light_idx.fullidxfile);
     vector<vector<kcell>> queue;
     for (int i=0;i<=k;i++){
         queue.emplace_back();
     }
-    kcell root=kcell::LoadCell(light_idx.disk_address[0][0],idxin);
+    kcell root=kcell::LoadCell(light_idx.disk_address[0][0].pos,idxin);
+    page+=light_idx.disk_address[0][0].offset/PAGESIZE+1;
     queue[0].push_back(root);
     set<int> results; results.clear();
     for (int i=0;i<k;i++){
@@ -238,7 +240,8 @@ void utk::single_query_by_lightidx(level &idx, lightidx& light_idx, int k, vecto
                 if (cur_cell.curk<idx.ik) {
                     for (auto it = cur_cell.Next.begin(); it != cur_cell.Next.end(); it++) {
                         if (hash_set.find(*it) == hash_set.end()) {
-                            queue[i + 1].push_back(kcell::LoadCell(light_idx.disk_address[i+1][*it],idxin));
+                            queue[i + 1].push_back(kcell::LoadCell(light_idx.disk_address[i+1][*it].pos,idxin));
+                            page+=light_idx.disk_address[i+1][*it].offset/PAGESIZE+1;
                             hash_set.insert(*it);
                         }
                     }
@@ -266,6 +269,7 @@ void utk::single_query_by_lightidx(level &idx, lightidx& light_idx, int k, vecto
     result=queue[k].size();
     visit_sum+=visit;
     result_sum+=result;
+    page_sum+=page;
     cout << "Visiting cells of utk query: " <<  visit << endl;
     log << "Visiting cells of utk query: " <<  visit << endl;
     cout << "Result cells of utk query: " <<  result << endl;

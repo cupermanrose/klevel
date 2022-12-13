@@ -16,7 +16,7 @@ public:
     static void single_query(level& idx, int k, vector<float>& Qregion, int& visit_sum, int& result_sum, fstream& log);
 
     static void multiple_query_by_lightidx(level& idx, lightidx& light_idx, int k, int q_num, float utk_side_length, fstream& log);
-    static void single_query_by_lightidx(level& idx, lightidx& light_idx, int k, vector<float>& Qregion, int& visit_sum, int& result_sum, fstream& log);
+    static void single_query_by_lightidx(level& idx, lightidx& light_idx, int k, vector<float>& Qregion, int& visit_sum, int& result_sum, int& page_sum, fstream& log);
 
     /*static int single_query(level& idx, Rtree* rt, unordered_map<long int, RtreeNode*>& ramTree,
                             int k, vector<float>& Qregion, fstream& log);

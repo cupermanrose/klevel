@@ -79,7 +79,7 @@ void kcell::WriteToDisk_LightBuild(lightidx& light_idx, int& cellID, long long& 
     Outfile.write((char*) &Next[0],sizeof(int)*size);
     offset+=sizeof(int)+sizeof(int)*size;
 
-    light_idx.InsertRamInfo(objID, curk, cellID, pos);
+    light_idx.InsertRamInfo(objID, curk, cellID, pos, offset);
     pos+=offset;
 }
 

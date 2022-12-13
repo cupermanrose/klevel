@@ -313,11 +313,11 @@ void oru::multiple_query(level &idx, int k, int ret_size, int q_num, fstream &lo
 // --------------------------------- lightidx solution -------------------------------------
 
 float oru::single_query_by_lightidx(level &idx, lightidx &light_idx, int k, int ret_size, vector<float>& q, fstream &log,
-                        int &push_cnt, int& pop_cnt) {
+                        int &push_cnt, int& pop_cnt, int& page_sum) {
     ifstream idxin(light_idx.fullidxfile);
     float oru_ret_dis=INFINITY;
     unordered_set<int> ret_option;
-
+    int page=0;
     if(k>=ret_size){
         multimap<double, int> topk;
         for (int i=0; i<idx.Allobj.size(); ++i) {
@@ -331,7 +331,8 @@ float oru::single_query_by_lightidx(level &idx, lightidx &light_idx, int k, int 
         return oru_ret_dis;
     }
 
-    kcell root=kcell::LoadCell(light_idx.disk_address[0][0],idxin);
+    kcell root=kcell::LoadCell(light_idx.disk_address[0][0].pos,idxin);
+    page+=light_idx.disk_address[0][0].offset/PAGESIZE+1;
 
     multimap<double, kcell> heap;
     heap.emplace(INFINITY, root);
@@ -388,8 +389,8 @@ float oru::single_query_by_lightidx(level &idx, lightidx &light_idx, int k, int 
                 for(auto &i:nearest_cell.Next){
                     assert(nearest_cell.curk<=idx.ik);
                     //kcell *child_cell=&cells[nearest_cell->curk+1][i];// cell
-                    kcell child_cell=kcell::LoadCell(light_idx.disk_address[nearest_cell.curk+1][i],idxin);
-
+                    kcell child_cell=kcell::LoadCell(light_idx.disk_address[nearest_cell.curk+1][i].pos,idxin);
+                    page+=light_idx.disk_address[nearest_cell.curk+1][i].offset/PAGESIZE+1;
                     std::size_t hashv=oru_non_order_butk_hash(child_cell.topk, child_cell.objID);
                     if(nr_added.find(hashv)!=nr_added.end()){
                         continue;
@@ -422,6 +423,7 @@ float oru::single_query_by_lightidx(level &idx, lightidx &light_idx, int k, int 
     }
     clock_t b=clock();
     clock_t e=clock();
+    page_sum+=page;
     largeKTime+=(e - b) / (float)CLOCKS_PER_SEC;
     heap.clear();
     multimap<double, kcell>().swap(heap);
@@ -433,12 +435,12 @@ void oru::multiple_query_by_lightidx(level &idx, lightidx & light_idx, int k, in
     vector<vector<float>> q_list;
     generate_query(idx,q_num, q_list);
     clock_t cur_time=clock();
-    int tt_pop_cnt=0, tt_push_cnt=0;
+    int tt_pop_cnt=0, tt_push_cnt=0, page_sum=0;
     largeKTime=0.0;
     for (int i=0;i<q_num;i++){
         clock_t qb=clock();
         int pop_cnt=0, push_cnt=0;
-        float answer=single_query_by_lightidx(idx, light_idx, k, ret_size, q_list[i],log, push_cnt, pop_cnt);
+        float answer=single_query_by_lightidx(idx, light_idx, k, ret_size, q_list[i],log, push_cnt, pop_cnt, page_sum);
         clock_t qe=clock();
         tt_push_cnt+=push_cnt;
         tt_pop_cnt+=pop_cnt;
@@ -459,7 +461,7 @@ void oru::multiple_query_by_lightidx(level &idx, lightidx & light_idx, int k, in
     }
     cout << "Average oru query time: " << (clock() - cur_time) / (float)CLOCKS_PER_SEC / (float) q_num << endl;
     log << "Average oru query time: " << (clock() - cur_time) / (float)CLOCKS_PER_SEC / (float) q_num << endl;
-    cout << "Large k oru query time: " << largeKTime / (float) q_num << endl;
-    log << "Large k oru query time: " << largeKTime / (float) q_num << endl;
+    cout << "Average I/O page cost: " << (float) page_sum / (float) q_num << endl;
+    log << "Average I/O page cost: " << (float) page_sum / (float) q_num << endl;
     return;
 }

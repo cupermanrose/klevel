@@ -39,7 +39,7 @@
 #ifdef DEBUG
 	#define PAGESIZE 144 // for debugging
 #else
-	#define PAGESIZE 4096   // macro define the pagesize (KB)
+	#define PAGESIZE 4096   // macro define the pagesize (Byte)
 #endif
 
 
